@@ -215,7 +215,9 @@ function ReportCard({ form, pizza, player, lang }) {
   const nationalFlag = flagUrl(form.nationality);
   const slot = classifyMainSlot(form.positionLabel);
   const dot = slot ? POSITION_DOT[slot] : null;
-  const hasPizza = pizza && !pizza.insufficient;
+  // Vlastní nahraný graf má přednost před pizza grafem (nahradí ho).
+  const hasCustomChart = !!form.customChartUrl;
+  const hasPizza = !hasCustomChart && pizza && !pizza.insufficient;
   const filledFormRows = (form.formRatings || []).filter((r) => r.rating !== "" && !Number.isNaN(Number(r.rating)));
   const hasForm = filledFormRows.length > 0;
 
@@ -244,7 +246,10 @@ function ReportCard({ form, pizza, player, lang }) {
 
   const pizzaSize = Math.min(col3W, 300);
   const pizzaCaptionH = 40;
-  const col3H = hasPizza ? pizzaSize + 10 + pizzaCaptionH : 0;
+  // Vlastní graf: rámeček o stejné velikosti, jakou zabírá pizza graf.
+  const customChartW = col3W;
+  const customChartH = pizzaSize + 10 + pizzaCaptionH;
+  const col3H = hasCustomChart ? customChartH : hasPizza ? pizzaSize + 10 + pizzaCaptionH : 0;
 
   const headerH = Math.max(col1H, col2H, col3H);
 
@@ -369,6 +374,18 @@ function ReportCard({ form, pizza, player, lang }) {
               data={pizza} size={pizzaSize}
               caption={t.pizzaCaption(pizza.poolSize, form.league, pizza.minMinutes)}
               lang={lang}
+            />
+          </g>
+        )}
+
+        {/* Sloupec 3: vlastní nahraný graf (místo pizza grafu), zmenšený tak,
+            aby se vešel do rámečku a nedeformoval se */}
+        {hasCustomChart && (
+          <g transform={`translate(${col1W + gap + col2W + gap}, 0)`}>
+            <image
+              href={form.customChartUrl}
+              x="0" y="0" width={customChartW} height={customChartH}
+              preserveAspectRatio="xMidYMin meet"
             />
           </g>
         )}
@@ -520,6 +537,7 @@ export default function ReportBuilder({ player, pizza }) {
     assists: player.assists != null ? String(player.assists) : "",
     avgRating: player.avg_rating_ != null ? formatStat("avg_rating_", player.avg_rating_) : "",
     scoutReportText: "",
+    customChartUrl: "", // vlastní graf (URL nebo nahraný soubor), nahradí pizza graf
     formRatings: buildInitialFormRatings(player),
   });
 
@@ -720,6 +738,23 @@ export default function ReportBuilder({ player, pizza }) {
                   />
                 </div>
               ))}
+            </div>
+
+            <div className="field">
+              <div className="field-label">Vlastní graf (obrázek)</div>
+              <input
+                type="text"
+                value={form.customChartUrl.startsWith("data:") ? "" : form.customChartUrl}
+                onChange={(e) => set("customChartUrl", e.target.value)}
+                placeholder={form.customChartUrl.startsWith("data:") ? "Nahrán soubor z počítače" : "URL adresa grafu"}
+              />
+              <input
+                type="file" accept="image/*"
+                onChange={(e) => { handleImageUpload("customChartUrl", e.target.files?.[0]); e.target.value = ""; }}
+              />
+              {form.customChartUrl && (
+                <button type="button" className="chip" onClick={() => set("customChartUrl", "")}>Odebrat graf</button>
+              )}
             </div>
 
             <div className="field">
